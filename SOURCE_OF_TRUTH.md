@@ -158,6 +158,17 @@ lattice_generator/
 - **Components**: `README.md`, `SOURCE_OF_TRUTH.md`, code cleanliness audit.
 - **Verification**: Completed comprehensive README with mathematical foundations, analytical reference tables, installation instructions, GUI launch guidance, and API usage examples. Audited zero matplotlib/PySide6 imports in `core/`. All non-negotiable mathematical conventions verified.
 
+### Phase 6 Execution Log (Ground-Up Rebuild & Bug Fixes)
+- **Date**: 2026-11-15
+- **Components**: `docs/AUDIT.md`, `docs/*.md`, `core/layers.py`, `core/projection.py`, `core/cell2d.py`, `core/bicrystal.py`, `viz/plot_2d.py`, `gui/app.py`, `scripts/generate_figures.py`, `tests/test_stacking.py`, `tests/test_primitive_cell.py`, `tests/test_bicrystal_csl.py`.
+- **Issues resolved**:
+  - Rewrote stacking period algorithm with expanded bulk supercell ($R=5$) and lattice wrap tolerance $\epsilon=1/1000$ to eliminate artificial offset class splitting.
+  - Added projected crystal axes $[100]$, $[010]$, $[001]$, origin star marker, unit cell edge dimension labels, metadata info box, and scale bar to plan-view plots.
+  - Implemented exact rational self-consistency checks ($\rho^2 A^2 = 1$ in `Fraction` and $\rho d_{\text{true}} = \rho_{\text{vol}}$) in `cell2d.py`.
+  - Overhauled bicrystal builder with $d_{\text{NN}}$-derived overlap threshold, 3D CSL coincidence site lattice detection converging to $1/\Sigma$, in-plane CSL repeat vectors, and red dashed CSL unit cell plotting.
+  - Implemented high-resolution publication figure generation script (300 DPI) for canonical single crystals and bicrystals.
+  - Updated GUI `recompute()` to integrate all new core methods and viz parameters.
+
 ---
 
 ## 5. Key Decisions (with rationale)

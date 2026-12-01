@@ -208,3 +208,74 @@ def cell_area(
         Float area of 2D primitive unit cell.
     """
     return math.sqrt(float(cell_area_sq(v1, v2)))
+
+
+def primitive_cell_selfcheck(structure: str, h: int, k: int, l: int) -> dict:
+    """
+    Asserts rho * d_true == vol_density to 1e-10.
+    where vol_density = 4 for FCC, 2 for BCC.
+    d_true is the TRUE interplanar spacing from density.true_interplanar_spacing.
+    rho is planar density from density.planar_density.
+    Also verifies A_2D * rho == 1.0 (exact rational consistency).
+    Returns dict: {'rho': float, 'd_true': float, 'product': float,
+                   'expected_vol_density': int, 'A_2D': float, 'passed': bool}
+
+    Implements: MATH_SPEC §7.4, §8.1.
+    Units: rho in a^-2, d_true in a, product in a^-3, A_2D in a^2.
+    Exact: Rational consistency check A_sq * rho_sq == 1.
+
+    Args:
+        structure: Crystal structure identifier ('fcc', 'bcc', 'sc').
+        h: Miller index h.
+        k: Miller index k.
+        l: Miller index l.
+
+    Returns:
+        dict with rho, d_true, product, expected_vol_density, A_2D, passed.
+
+    Raises:
+        AssertionError: If rho * d_true != vol_density or A_2D * rho != 1.0.
+    """
+    from lattice_generator.core.density import (
+        true_spacing,
+        planar_density,
+        planar_density_sq,
+    )
+
+    s = structure.strip().lower()
+    if s == "fcc":
+        vol_density = 4
+    elif s == "bcc":
+        vol_density = 2
+    elif s == "sc":
+        vol_density = 1
+    else:
+        raise ValueError(f"Unknown structure '{structure}'.")
+
+    d_true = true_spacing(structure, h, k, l)
+    rho = planar_density(structure, h, k, l)
+    product = rho * d_true
+
+    v1, v2 = find_inplane_vectors(structure, h, k, l)
+    a_2d = cell_area(v1, v2)
+    a_sq = cell_area_sq(v1, v2)
+    rho_sq = planar_density_sq(structure, h, k, l)
+
+    # Exact rational consistency check: A_sq * rho_sq == 1
+    if a_sq * rho_sq != Fraction(1, 1):
+        raise AssertionError(f"Exact rational consistency failed: A_sq * rho_sq = {a_sq * rho_sq} != 1")
+
+    if not math.isclose(product, float(vol_density), rel_tol=1e-10, abs_tol=1e-10):
+        raise AssertionError(f"Product rho * d_true = {product} != vol_density {vol_density}")
+
+    if not math.isclose(a_2d * rho, 1.0, rel_tol=1e-10, abs_tol=1e-10):
+        raise AssertionError(f"A_2D * rho = {a_2d * rho} != 1.0")
+
+    return {
+        "rho": rho,
+        "d_true": d_true,
+        "product": product,
+        "expected_vol_density": vol_density,
+        "A_2D": a_2d,
+        "passed": True,
+    }

@@ -35,6 +35,16 @@ def get_shape_for_label(label: str) -> str:
     return SHAPE_PALETTE[idx % len(SHAPE_PALETTE)]
 
 
+def get_color_for_label(label: str) -> str:
+    """Return consistent hex color for stacking label ('A'->blue, 'B'->orange, etc.).
+
+    All atoms with the same stacking letter always share the same color,
+    regardless of their absolute layer index.
+    """
+    idx = ord(label.upper()[0]) - ord("A") if label else 0
+    return LAYER_COLOR_PALETTE[idx % len(LAYER_COLOR_PALETTE)]
+
+
 def get_color_for_layer(layer_idx: int) -> str:
     """Return distinct hex color for integer layer index without exhaustion."""
     return LAYER_COLOR_PALETTE[abs(layer_idx) % len(LAYER_COLOR_PALETTE)]

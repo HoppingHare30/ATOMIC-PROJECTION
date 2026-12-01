@@ -134,6 +134,9 @@ def true_spacing(
     return math.sqrt(float(true_spacing_sq(structure, h, k, l, N)))
 
 
+true_interplanar_spacing = true_spacing
+
+
 def planar_density_sq(
     structure: str,
     h: int,

@@ -1,0 +1,3 @@
+"""
+Lattice Generator package.
+"""

@@ -53,11 +53,17 @@ from lattice_generator.core.layers import (
     assign_layers,
     filter_by_n_layers as filter_layers_by_n,
     filter_by_distance as filter_layers_by_distance,
+    stacking_period,
     stacking_sequence,
 )
 from lattice_generator.core.neighbors import nearest_neighbour
 from lattice_generator.core.plane import unit_normal, validate_and_reduce
-from lattice_generator.core.projection import orthonormal_basis, project_2d
+from lattice_generator.core.projection import (
+    crystal_axis_projections,
+    format_miller_direction,
+    orthonormal_basis,
+    project_2d,
+)
 from lattice_generator.export.writer import (
     export_csv,
     export_image,
@@ -389,6 +395,9 @@ class MainWindow(QMainWindow):
                     v2_3d,
                 )
 
+                period_str, period_len, _ = stacking_period(structure, h_red, k_red, l_red)
+                axes_info = crystal_axis_projections(h_red, k_red, l_red)
+
                 # Project coordinates
                 proj_coords = project_2d(filtered_atoms, e1, e2)
                 u = proj_coords[:, 0]
@@ -408,6 +417,14 @@ class MainWindow(QMainWindow):
                     v2_2d=v2_2d,
                     title=f"Plan View — {structure.upper()} ({h_red} {k_red} {l_red})",
                     ax=ax_plan,
+                    u_crystal_dir=axes_info["u_direction"],
+                    v_crystal_dir=axes_info["v_direction"],
+                    crystal_axes=axes_info,
+                    v1_label=format_miller_direction(v1_3d),
+                    v2_label=format_miller_direction(v2_3d),
+                    hkl=(h_red, k_red, l_red),
+                    d_hkl=d_true,
+                    rho_hkl=rho,
                 )
                 self.canvas_plan.draw()
 
@@ -442,6 +459,7 @@ class MainWindow(QMainWindow):
                     f"<b>2D Unit Cell Area:</b> {a_2d:.6f} a²",
                     f"<b>2D Basis v1:</b> [{v1_3d[0]}, {v1_3d[1]}, {v1_3d[2]}]",
                     f"<b>2D Basis v2:</b> [{v2_3d[0]}, {v2_3d[1]}, {v2_3d[2]}]",
+                    f"<b>Stacking Period:</b> {period_str} (length {period_len})",
                     f"<b>Stacking Sequence:</b> {''.join(stacking_labels[:min(12, len(stacking_labels))])}...",
                     f"<b>Nearest Neighbour d_NN:</b> {d_nn:.6f} a",
                     f"<b>Coordination Number (CN):</b> {cn}",
@@ -490,6 +508,11 @@ class MainWindow(QMainWindow):
                 positions = b_res["positions"]
                 grain_ids = b_res["grain_ids"]
                 layer_keys = b_res["layer_keys"]
+                coincident_mask = b_res["coincident_mask"]
+                csl_v1_3d = b_res["csl_v1_3d"]
+                csl_v2_3d = b_res["csl_v2_3d"]
+                csl_v1_2d = project_2d(csl_v1_3d, e1, e2)
+                csl_v2_2d = project_2d(csl_v2_3d, e1, e2)
 
                 proj_coords = project_2d(positions, e1, e2)
                 u = proj_coords[:, 0]
@@ -501,6 +524,10 @@ class MainWindow(QMainWindow):
                 csl_area = coincidence_cell_area(sigma_val, a_2d)
                 csl_fraction = coincident_site_fraction(sigma_val)
 
+                axes_info = crystal_axis_projections(h_red, k_red, l_red)
+                axis_arr = b_res["axis"]
+                axis_str = f"{axis_arr[0]:.2f} {axis_arr[1]:.2f} {axis_arr[2]:.2f}"
+
                 # Clear and render figures
                 self.fig_plan.clear()
                 ax_plan = self.fig_plan.add_subplot(111)
@@ -509,17 +536,37 @@ class MainWindow(QMainWindow):
                     v,
                     layer_keys,
                     grain_ids=grain_ids,
+                    coincident_mask=coincident_mask,
                     v1_2d=v1_2d,
                     v2_2d=v2_2d,
+                    csl_v1_2d=csl_v1_2d,
+                    csl_v2_2d=csl_v2_2d,
                     title=f"Bicrystal Plan View — {structure.upper()} ({h_red} {k_red} {l_red}) Σ{sigma_val}",
                     ax=ax_plan,
+                    u_crystal_dir=axes_info["u_direction"],
+                    v_crystal_dir=axes_info["v_direction"],
+                    crystal_axes=axes_info,
+                    v1_label=format_miller_direction(v1_3d),
+                    v2_label=format_miller_direction(v2_3d),
+                    hkl=(h_red, k_red, l_red),
+                    d_hkl=d_true,
+                    rho_hkl=rho,
+                    sigma=sigma_val,
+                    theta_deg=b_res["theta_deg"],
+                    axis_str=axis_str,
+                    boundary_type=b_res["boundary_type"],
                 )
                 self.canvas_plan.draw()
 
                 self.fig_side.clear()
                 ax_side = self.fig_side.add_subplot(111)
+                # For tilt boundaries: horizontal axis must be perpendicular to both
+                # n_hat and rotation axis (view straight down the tilt axis).
+                # b_res["u_tilt_dir"] is already computed as n_hat × axis / |…|.
+                u_tilt_dir = b_res["u_tilt_dir"]
+                u_side = positions @ u_tilt_dir
                 plot_side_view(
-                    u,
+                    u_side,
                     d_signed,
                     grain_ids=grain_ids,
                     title=f"Bicrystal Side View — Boundary {b_res['boundary_type'].upper()}",
